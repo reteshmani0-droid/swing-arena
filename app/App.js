@@ -15,9 +15,9 @@ import Constants from 'expo-constants';
 import { DeviceMotion } from 'expo-sensors';
 import * as Haptics from 'expo-haptics';
 
-const SWING_TRIGGER = 3.2; // rad/s — how hard you must swing
-const SWING_RESET = 1.2; // rad/s — below this, you may swing again
-const MAX_RATE = 14; // rad/s that counts as a full-power swing
+const SWING_TRIGGER = 180; // deg/s — how hard you must swing
+const SWING_RESET = 60; // deg/s — below this, you may swing again
+const MAX_RATE = 700; // deg/s that counts as a full-power swing
 const SEND_GAP = 260; // ms between swings, so a shake is not ten swings
 
 /** ws://<the computer running `npm start`>:4000, taken from Metro's address. */
