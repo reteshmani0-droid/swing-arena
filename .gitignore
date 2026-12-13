@@ -1,7 +1,5 @@
 node_modules/
 app/.expo/
-server/public/
-dist/
 *.log
 _bundlecheck/
 models/*.blend1

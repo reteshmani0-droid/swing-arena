@@ -152,6 +152,7 @@ export function createGames(ctx) {
             state.phase = 'dead';
             timer = 1.2;
             flight = null;
+            hud.setPrompt('Swing as the ball comes in');
           } else if (state.phase === 'outgoing') {
             hud.setPrompt('Nice! Keep it going');
             flight = new Flight(ball, V(rand(-3, 3), 1.15, -12), V(rand(-1.2, 1.2), 1.0, 0.9), 0.7, 1.1);

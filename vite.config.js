@@ -1,12 +1,8 @@
 import { defineConfig } from 'vite';
 
-// The host screen is a plain Vite build served by the game server.
 export default defineConfig({
   root: 'host',
-  base: './',
-  build: {
-    outDir: '../server/public',
-    emptyOutDir: true,
-    assetsDir: 'assets',
-  },
+  base: './', // relative paths, so it works from a GitHub Pages subfolder
+  build: { outDir: '../docs', emptyOutDir: true }, // docs/ is what GitHub Pages serves
+  server: { fs: { allow: ['..'] } }, // the relay module lives in ../shared
 });

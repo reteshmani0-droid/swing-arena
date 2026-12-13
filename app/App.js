@@ -11,79 +11,82 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import Constants from 'expo-constants';
 import { DeviceMotion } from 'expo-sensors';
 import * as Haptics from 'expo-haptics';
+import { connectRelay, BROKERS } from '../shared/relay.js';
 
 const SWING_TRIGGER = 180; // deg/s — how hard you must swing
 const SWING_RESET = 60; // deg/s — below this, you may swing again
 const MAX_RATE = 700; // deg/s that counts as a full-power swing
 const SEND_GAP = 260; // ms between swings, so a shake is not ten swings
-
-/** ws://<the computer running `npm start`>:4000, taken from Metro's address. */
-function serverUrl() {
-  const hostUri = Constants.expoConfig?.hostUri || Constants.expoGoConfig?.debuggerHost || '';
-  const host = hostUri.split(':')[0];
-  if (!host) return '';
-  return `ws://${host}:4000/ws`;
-}
+const JOIN_EVERY = 2500; // ms between "let me in" until the screen answers
+const PING_EVERY = 5000; // ms, so the screen knows the phone is still there
 
 export default function App() {
   const [code, setCode] = useState('');
-  const [server, setServer] = useState(() => serverUrl());
-  const [status, setStatus] = useState('idle'); // idle | joining | joined | closed
+  const [relayUrl, setRelayUrl] = useState(BROKERS[0]);
+  const [status, setStatus] = useState('idle'); // idle | joining | joined
   const [error, setError] = useState('');
   const [game, setGame] = useState('Menu');
   const [feedback, setFeedback] = useState({ text: '', tone: '' });
-  const wsRef = useRef(null);
+  const relayRef = useRef(null);
+  const joined = useRef(false);
+  const timers = useRef([]);
   const lastSent = useRef(0);
   const armed = useRef(true);
 
-  const send = useCallback((msg) => {
-    const ws = wsRef.current;
-    if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg));
-  }, []);
+  const send = useCallback((msg) => relayRef.current?.send(msg), []);
+
+  const stopTimers = () => {
+    timers.current.forEach(clearInterval);
+    timers.current = [];
+  };
 
   const connect = useCallback(() => {
-    if (!server) {
-      setError('Could not work out the computer’s address. Type it above, like 192.168.1.20:4000');
-      return;
-    }
+    stopTimers();
     setError('');
     setStatus('joining');
-    const ws = new WebSocket(server);
-    wsRef.current = ws;
-    ws.onopen = () => ws.send(JSON.stringify({ t: 'join', code }));
-    ws.onmessage = (ev) => {
-      let m;
-      try {
-        m = JSON.parse(ev.data);
-      } catch {
-        return;
-      }
-      if (m.t === 'joined') setStatus('joined');
-      else if (m.t === 'error') {
-        setError(m.message);
-        setStatus('idle');
-      } else if (m.t === 'game') setGame(m.name);
-      else if (m.t === 'feedback') {
-        setFeedback({ text: m.text, tone: m.tone });
-        if (m.tone === 'good') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        else if (m.tone === 'bad') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-        else Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      } else if (m.t === 'closed') {
-        setStatus('closed');
-        setError('The game screen left. Check the TV.');
-      }
-    };
-    ws.onerror = () => {
-      setStatus('idle');
-      setError(`Could not reach ${server}. Is \`npm start\` running, and is the phone on the same Wi-Fi?`);
-    };
-    ws.onclose = () => {
-      if (wsRef.current === ws) setStatus((s) => (s === 'joining' ? 'idle' : s));
-    };
-  }, [code, server]);
+    joined.current = false;
+
+    relayRef.current = connectRelay({
+      urls: [relayUrl, ...BROKERS.filter((b) => b !== relayUrl)],
+      sub: `swing-arena/v1/${code}/down`,
+      pub: `swing-arena/v1/${code}/up`,
+      onStatus(s) {
+        if (s === 'open') relayRef.current?.send({ t: 'join' });
+        if (s === 'closed' && joined.current) {
+          joined.current = false;
+          setStatus('joining');
+          setError('Lost the link to the screen — reconnecting…');
+        }
+      },
+      onMessage(m) {
+        if (m.t === 'game') {
+          joined.current = true;
+          setStatus('joined');
+          setError('');
+          setGame(m.name);
+        } else if (m.t === 'feedback') {
+          setFeedback({ text: m.text, tone: m.tone });
+          if (m.tone === 'good') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          else if (m.tone === 'bad') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+          else Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        }
+      },
+    });
+
+    timers.current.push(
+      setInterval(() => {
+        if (!joined.current) relayRef.current?.send({ t: 'join' });
+      }, JOIN_EVERY),
+      setInterval(() => {
+        if (joined.current) relayRef.current?.send({ t: 'ping' });
+      }, PING_EVERY)
+    );
+    setTimeout(() => {
+      if (!joined.current) setError(`Nothing answered on ${code}. Check the 4 digits on the screen.`);
+    }, 8000);
+  }, [code, relayUrl]);
 
   // Gyroscope -> swing
   useEffect(() => {
@@ -120,11 +123,16 @@ export default function App() {
     };
   }, [status, send]);
 
+  useEffect(() => stopTimers, []);
+
   const disconnect = () => {
-    wsRef.current?.close();
-    wsRef.current = null;
+    stopTimers();
+    relayRef.current?.close();
+    relayRef.current = null;
+    joined.current = false;
     setStatus('idle');
     setGame('Menu');
+    setFeedback({ text: '', tone: '' });
   };
 
   const theme = useMemo(
@@ -174,34 +182,33 @@ export default function App() {
         autoFocus
       />
 
-      <Text style={styles.label}>Computer</Text>
-      <TextInput
-        style={styles.server}
-        value={server}
-        onChangeText={setServer}
-        autoCapitalize="none"
-        autoCorrect={false}
-        placeholder="ws://192.168.1.20:4000/ws"
-        placeholderTextColor="#3d4f68"
-      />
-
       <Pressable
-        disabled={code.length !== 4 || status === 'joining'}
+        disabled={code.length !== 4}
         onPress={connect}
         style={({ pressed }) => [
           styles.join,
-          (code.length !== 4 || status === 'joining') && { opacity: 0.4 },
+          code.length !== 4 && { opacity: 0.4 },
           pressed && { transform: [{ scale: 0.98 }] },
         ]}
       >
-        {status === 'joining' ? (
+        {status === 'joining' && !error ? (
           <ActivityIndicator color="#08131f" />
         ) : (
-          <Text style={styles.joinText}>CONNECT</Text>
+          <Text style={styles.joinText}>{status === 'joining' ? 'TRY AGAIN' : 'CONNECT'}</Text>
         )}
       </Pressable>
 
       {!!error && <Text style={styles.error}>{error}</Text>}
+
+      <Text style={styles.label}>Relay — leave this alone unless the phone cannot connect</Text>
+      <TextInput
+        style={styles.server}
+        value={relayUrl}
+        onChangeText={setRelayUrl}
+        autoCapitalize="none"
+        autoCorrect={false}
+      />
+
       <Text style={styles.hint}>
         Your phone’s motion sensor becomes the remote. Allow motion access when asked.
       </Text>
@@ -232,16 +239,16 @@ const styles = StyleSheet.create({
     borderBottomColor: '#22334d',
     paddingVertical: 4,
   },
-  label: { alignSelf: 'flex-start', color: '#5d7391', fontSize: 12, marginTop: 22 },
+  label: { color: '#5d7391', fontSize: 11, marginTop: 24, textAlign: 'center' },
   server: {
     alignSelf: 'stretch',
     color: '#dfe9f7',
-    fontSize: 14,
+    fontSize: 13,
     borderWidth: 1,
     borderColor: '#22334d',
     borderRadius: 10,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 9,
   },
   join: {
     marginTop: 18,
@@ -253,7 +260,7 @@ const styles = StyleSheet.create({
   },
   joinText: { color: '#08131f', fontWeight: '900', fontSize: 18, letterSpacing: 2 },
   error: { color: '#ff8080', fontSize: 14, textAlign: 'center', marginTop: 14 },
-  hint: { color: '#5d7391', fontSize: 12, textAlign: 'center', marginTop: 22, lineHeight: 18 },
+  hint: { color: '#5d7391', fontSize: 12, textAlign: 'center', marginTop: 18, lineHeight: 18 },
   game: { color: '#ffd23f', fontSize: 26, fontWeight: '800', marginBottom: 8 },
   swing: {
     width: 200,

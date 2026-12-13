@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { connectRelay, BROKERS } from '../../shared/relay.js';
 import { createGames } from './games.js';
 
 /* ------------------------------------------------------------------ scene */
@@ -44,8 +45,6 @@ const el = {
   toast: document.getElementById('toast'),
 };
 
-let ws = null;
-
 const hud = {
   setScore(text) {
     el.score.textContent = text || '';
@@ -82,45 +81,54 @@ function beep(freq, dur, type = 'sine') {
   }
 }
 
-/* ------------------------------------------------------------------ socket */
-function send(msg) {
-  if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg));
-}
+/* ------------------------------------------------------------------ relay */
+// The page is static (GitHub Pages friendly): the phone talks to it through a
+// public WebSocket broker, on a topic pair named after the 4-digit room code.
+const CODE = String(Math.floor(1000 + Math.random() * 9000));
+const TOPIC = `swing-arena/v1/${CODE}`;
 
-function connect() {
-  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  ws = new WebSocket(`${proto}://${location.host}/ws`);
-  ws.addEventListener('open', () => send({ t: 'host' }));
-  ws.addEventListener('message', (ev) => {
-    let m;
-    try {
-      m = JSON.parse(ev.data);
-    } catch {
-      return;
-    }
-    if (m.t === 'ready') {
-      el.roomCode.textContent = m.code;
-      el.menuCode.textContent = m.code;
-      setPlayers(0);
-    } else if (m.t === 'controllers') {
-      setPlayers(m.count);
+el.roomCode.textContent = CODE;
+el.menuCode.textContent = CODE;
+
+const relay = connectRelay({
+  urls: BROKERS,
+  sub: `${TOPIC}/up`,
+  pub: `${TOPIC}/down`,
+  onStatus(s) {
+    if (s === 'closed') el.players.textContent = 'Phone link lost — reconnecting…';
+  },
+  onMessage(m) {
+    if (m.t === 'join' || m.t === 'ping') {
+      phoneAt = Date.now();
+      setPlayers(true);
+      if (m.t === 'join') send({ t: 'game', name: current?.title || 'Menu' });
     } else if (m.t === 'swing') {
+      phoneAt = Date.now();
       current?.swing(clamp01(m.power), clampDir(m.dir));
     } else if (m.t === 'action' && m.a === 'menu') {
       showMenu();
     }
-  });
-  ws.addEventListener('close', () => setTimeout(connect, 1200));
+  },
+});
+
+function send(msg) {
+  relay.send(msg);
 }
 
 const clamp01 = (v) => Math.max(0.15, Math.min(1, Number(v) || 0.6));
 const clampDir = (v) => Math.max(-1, Math.min(1, Number(v) || 0));
 
-let phoneCount = 0;
-function setPlayers(n) {
-  phoneCount = n;
-  el.players.textContent = n ? `${n} phone${n > 1 ? 's' : ''} connected` : 'Waiting for a phone…';
+let phoneAt = 0;
+let linked = false;
+function setPlayers(on) {
+  linked = on;
+  el.players.textContent = on ? 'Phone linked ✓' : 'Waiting for a phone…';
 }
+
+// shows on the menu when the phone goes quiet
+setInterval(() => {
+  if (linked && Date.now() - phoneAt > 12000) setPlayers(false);
+}, 2000);
 
 /* ------------------------------------------------------------------ games */
 const CAMERAS = {
@@ -191,7 +199,6 @@ new GLTFLoader().load(
       if (parent && parent !== gltf.scene && !props[parent.name]) props[parent.name] = parent;
     });
     games = createGames({ scene, props, hud, beep });
-    connect();
   },
   undefined,
   (err) => {

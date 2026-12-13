@@ -3,15 +3,15 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Wii-style party sports: a browser screen plus your phone as a gyroscope remote.",
+  "description": "Wii-style party sports in the browser, with your phone as the gyroscope remote.",
   "scripts": {
-    "start": "npm run build:host && node server/index.js",
-    "build:host": "vite build",
+    "dev": "vite --open",
+    "build": "vite build",
+    "preview": "vite preview",
     "app": "npm --prefix app start"
   },
   "dependencies": {
-    "three": "^0.171.0",
-    "ws": "^8.18.0"
+    "three": "^0.171.0"
   },
   "devDependencies": {
     "vite": "^6.0.7"

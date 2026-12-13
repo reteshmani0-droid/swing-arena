@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Swing Arena</title>
+    <script type="module" crossorigin src="./assets/index-BTt-rs36.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BGxeLBve.css">
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <div id="hud">
+      <div id="topbar">
+        <div id="game-name">Swing Arena</div>
+        <div id="score"></div>
+        <div id="room">
+          <span class="lbl">ROOM</span>
+          <span id="room-code">····</span>
+        </div>
+      </div>
+
+      <div id="prompt"></div>
+
+      <div id="menu">
+        <h1>SWING ARENA</h1>
+        <p class="sub">Your phone is the remote.</p>
+        <div class="rooms">
+          <div class="code" id="menu-code">····</div>
+          <div class="hint">Open the <b>Swing Arena</b> app, type these 4 digits.</div>
+        </div>
+        <div id="players" class="players">Waiting for a phone…</div>
+        <div class="picks">
+          <button data-game="tennis">1 · Tennis</button>
+          <button data-game="cricket">2 · Cricket</button>
+          <button data-game="baseball">3 · Baseball</button>
+          <button data-game="bowling">4 · Bowling</button>
+        </div>
+        <p class="keys">Keys: 1-4 pick a game · Space swings · Esc menu</p>
+      </div>
+
+      <div id="toast"></div>
+    </div>
+
+  </body>
+</html>
