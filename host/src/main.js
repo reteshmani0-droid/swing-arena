@@ -144,6 +144,7 @@ function select(key) {
   current.mount();
   el.menu.classList.add('hidden');
   el.name.textContent = g.title;
+  el.toast.className = '';
   send({ t: 'game', name: g.title });
   el.prompt.style.opacity = '1';
 }
@@ -154,6 +155,7 @@ function showMenu() {
   el.menu.classList.remove('hidden');
   el.name.textContent = 'Swing Arena';
   el.score.textContent = '';
+  el.toast.className = '';
   hud.setPrompt('');
   send({ t: 'game', name: 'Menu' });
 }
