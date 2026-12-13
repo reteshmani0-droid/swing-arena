@@ -1,0 +1,113 @@
+:root {
+  --ink: #f4f7ff;
+  --dim: #9fb0c9;
+  --accent: #58e08a;
+  --accent2: #ffd23f;
+  --panel: rgba(9, 16, 28, 0.72);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #0a1220;
+  color: var(--ink);
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  user-select: none;
+}
+
+#app, #app canvas { position: fixed; inset: 0; display: block; }
+
+#hud { position: fixed; inset: 0; pointer-events: none; }
+
+#topbar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 26px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+#game-name { font-size: 20px; text-transform: uppercase; opacity: 0.9; }
+#score { flex: 1; text-align: center; font-size: 30px; text-transform: uppercase; }
+#room { display: flex; align-items: baseline; gap: 10px; }
+#room .lbl { font-size: 12px; opacity: 0.55; }
+#room-code, #menu-code {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.22em;
+  color: var(--accent2);
+}
+#room-code { font-size: 26px; }
+
+#prompt {
+  position: absolute;
+  left: 0; right: 0; bottom: 8vh;
+  text-align: center;
+  font-size: 26px;
+  font-weight: 700;
+  text-shadow: 0 2px 18px #000;
+  transition: opacity 0.25s;
+  min-height: 36px;
+}
+
+#menu {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: radial-gradient(circle at 50% 45%, rgba(10, 18, 32, 0.55), rgba(6, 10, 18, 0.94));
+  pointer-events: auto;
+}
+#menu.hidden { display: none; }
+#menu h1 {
+  font-size: clamp(38px, 7vw, 82px);
+  margin: 0;
+  letter-spacing: 0.12em;
+  background: linear-gradient(180deg, #fff, #7ec9ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+#menu .sub { margin: 0 0 18px; color: var(--dim); font-size: 17px; }
+.rooms { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-bottom: 8px; }
+.rooms .code { font-size: 64px; font-weight: 800; letter-spacing: 0.22em; color: var(--accent2); }
+.rooms .hint { color: var(--dim); font-size: 15px; }
+.players { color: var(--accent); font-size: 15px; min-height: 22px; margin-bottom: 14px; }
+.picks { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.picks button {
+  font: inherit;
+  font-weight: 700;
+  font-size: 17px;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 14px;
+  padding: 16px 22px;
+  cursor: pointer;
+  transition: transform 0.12s, border-color 0.12s, background 0.12s;
+}
+.picks button:hover { transform: translateY(-2px); border-color: var(--accent); background: rgba(20, 40, 34, 0.85); }
+.keys { color: var(--dim); font-size: 13px; margin-top: 14px; }
+
+#toast {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  transform: translate(-50%, -50%) scale(0.9);
+  font-size: clamp(40px, 8vw, 96px);
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #fff;
+  text-shadow: 0 6px 40px rgba(0, 0, 0, 0.8);
+  opacity: 0;
+  transition: opacity 0.18s, transform 0.18s;
+  white-space: nowrap;
+}
+#toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+#toast.good { color: var(--accent); }
+#toast.bad { color: #ff6a6a; }
